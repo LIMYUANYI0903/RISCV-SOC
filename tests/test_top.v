@@ -97,13 +97,45 @@ wire [5:0]ctrl_stall_o;
 wire                    ctrl_flush_jump_o;
 wire[`ADDR_WIDTH-1:0]   ctrl_new_pc_o;
 
+// Branch predictor outputs
+wire[`ADDR_WIDTH-1:0] bp_predicted_next_pc;
+wire[`ADDR_WIDTH-1:0] bp_actual_next_pc;
+wire bp_mispredict;
+wire bp_redirect;
+wire[`ADDR_WIDTH-1:0] bp_redirect_pc;
+
+branch_predictor branch_predictor0(
+    .clk_i(clk_i),
+    .rst_i(rst_i),
+
+    // from IF
+    .if_pc_i(pc_wire),
+    .if_inst_i(if_inst_o),
+
+    // from EX
+    .exe_pc_i(id_exe_inst_addr_o),
+    .exe_inst_i(id_exe_inst_o),
+    .exe_predicted_next_pc_i(id_exe_predicted_next_pc_o),
+    .exe_taken_i(exe_jump_enable_o),
+    .exe_target_i(exe_jump_addr_o),
+
+    // to IF
+    .predicted_next_pc_o(bp_predicted_next_pc),
+
+    // EX result and recovery
+    .actual_next_pc_o(bp_actual_next_pc),
+    .mispredict_o(bp_mispredict),
+    .redirect_o(bp_redirect),
+    .redirect_pc_o(bp_redirect_pc)
+);
+
 pipe_ctrl ctrl0(
     .rst_i(rst_i),
     //.stallreq_from_if_i(if_stallreq_o), 
     .stallreq_from_id_i(id_stallreq_o), 
     .stall_o(ctrl_stall_o),
-    .jump_enable_i(exe_jump_enable_o),
-    .jump_addr_i(exe_jump_addr_o),
+    .jump_enable_i(bp_redirect),
+    .jump_addr_i(bp_redirect_pc),
     .flush_jump_o(ctrl_flush_jump_o),
     .new_pc_o(ctrl_new_pc_o)
 );
@@ -118,7 +150,10 @@ pc_reg pc_reg0(
     // from ctrl
     .stall_i(ctrl_stall_o),
     .flush_jump_i(ctrl_flush_jump_o),
-    .new_pc_i(ctrl_new_pc_o)
+    .new_pc_i(ctrl_new_pc_o),
+
+    //branch_predict
+    .predicted_next_pc_i(bp_predicted_next_pc)
 );
 
 rom rom0(
@@ -129,6 +164,9 @@ rom rom0(
 );
 
 assign if_inst_addr_o = pc_wire;
+
+//branch_predict 
+wire[`ADDR_WIDTH-1:0] if_id_predicted_next_pc_o;
 
 //IF/ID
 if_id if_id0(
@@ -141,7 +179,11 @@ if_id if_id0(
     .inst_o(if_id_inst_o),
     // from ctrl
     .stall_i(ctrl_stall_o),
-    .flush_jump_i(ctrl_flush_jump_o)
+    .flush_jump_i(ctrl_flush_jump_o),
+
+    //branch_predict
+    .predicted_next_pc_i(bp_predicted_next_pc),
+    .predicted_next_pc_o(if_id_predicted_next_pc_o)
 );
 
 
@@ -210,6 +252,9 @@ regfile regfile0(
 
 wire[`ADDR_WIDTH-1:0] id_exe_inst_addr_o;
 
+//branch_predict
+wire[`ADDR_WIDTH-1:0] id_exe_predicted_next_pc_o;
+
 //ID_EXE
 id_exe id_exe0(
     .rst_i(rst_i), 
@@ -237,7 +282,11 @@ id_exe id_exe0(
     .reg_we_o(id_exe_reg_we_o),
     .reg_waddr_o(id_exe_reg_waddr_o),
     .inst_o(id_exe_inst_o),
-    .inst_addr_o(id_exe_inst_addr_o)
+    .inst_addr_o(id_exe_inst_addr_o),
+
+    //branch_predict
+    .predicted_next_pc_i(if_id_predicted_next_pc_o),
+    .predicted_next_pc_o(id_exe_predicted_next_pc_o)
 );
 
 //EXE
@@ -266,6 +315,7 @@ exe exe0(
     .jump_enable_o(exe_jump_enable_o),
     .jump_addr_o(exe_jump_addr_o)
 );
+
 
 //exe_mem
 exe_mem exe_mem0(
@@ -353,6 +403,56 @@ ram ram0(
     .data_o(ram_rdata)
 );
 
+integer bp_branch_count;
+integer bp_miss_count;
+reg bp_reported;
+
+
+always @(posedge clk_i) begin
+    if (rst_i) begin
+        bp_branch_count <= 0;
+        bp_miss_count <= 0;
+        bp_reported <= 1'b0;
+    end else if (!bp_reported) begin
+        if (halt_o) begin
+            bp_reported <= 1'b1;
+
+            $display("");
+            $display("========== 2-bit Branch Predictor ==========");
+            $display("Resolved branches  : %0d", bp_branch_count);
+            $display("Correct predictions: %0d",
+                     bp_branch_count - bp_miss_count);
+            $display("Mispredictions     : %0d", bp_miss_count);
+
+            if (bp_branch_count > 0) begin
+                $display("Accuracy           : %0.2f%%",
+                    100.0 * $itor(bp_branch_count - bp_miss_count)
+                    / $itor(bp_branch_count));
+            end else begin
+                $display("Accuracy           : N/A (no branches)");
+            end
+
+            $display("===========================================");
+        end else if (id_exe_inst_o[6:0] == `INST_TYPE_B) begin
+            bp_branch_count <= bp_branch_count + 1;
+
+            if (bp_mispredict)
+                bp_miss_count <= bp_miss_count + 1;
+
+        $display("[分支] 位址=%08h | 預測=%s | 實際=%s | 預測位址=%08h | 實際位址=%08h | %s | %s",
+                id_exe_inst_addr_o,
+                (id_exe_predicted_next_pc_o !=
+                (id_exe_inst_addr_o + 32'd4)) ? "跳" : "不跳",
+                exe_jump_enable_o ? "跳" : "不跳",
+                id_exe_predicted_next_pc_o,
+                bp_actual_next_pc,
+                bp_mispredict ? "猜錯" : "猜對",
+                exe_jump_enable_o
+                    ? "往跳的方向升一級，最高11"
+                    : "往不跳的方向降一級，最低00");
+        end
+    end
+end
 
 endmodule
     

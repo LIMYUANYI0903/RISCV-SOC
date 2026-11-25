@@ -12,10 +12,13 @@ module id_exe(
     input wire[`DATA_WIDTH-1:0] inst_i,
     input wire[`ADDR_WIDTH-1:0]  inst_addr_i, //for j_b
 
-
     //from pipe_ctrl
     input wire flush_jump_i,  
     input wire[`ADDR_WIDTH-1:0] new_pc_i,
+
+    //branch_predict
+    input wire[`ADDR_WIDTH-1:0] predicted_next_pc_i,
+    output reg[`ADDR_WIDTH-1:0] predicted_next_pc_o,
 
     //to id (stall)
     input wire[5:0] stall_i,
@@ -42,6 +45,7 @@ module id_exe(
             reg_we_o  <= `WRITE_DISABLE;
             reg_waddr_o <= `ZERO_REG;
             inst_addr_o <= `ZERO;
+            predicted_next_pc_o <= 32'b0;
         end else if(flush_jump_i == 1'b1) begin
             inst_o   <=  `NOP;
             op1_o     <= `ZERO;
@@ -51,6 +55,7 @@ module id_exe(
             inst_is_load_o <= 1'b0;
             rd_o <= `ZERO_REG;
             inst_addr_o <= `ZERO;
+            predicted_next_pc_o <= 32'b0;
         end else if(stall_i[2] == `STOP && stall_i[3] == `STOP) begin
             inst_o <= inst_o;
             op1_o <= op1_o;
@@ -60,6 +65,7 @@ module id_exe(
             inst_is_load_o <= inst_is_load_o;
             rd_o <= rd_o;
             inst_addr_o <= inst_addr_o;
+            predicted_next_pc_o <= predicted_next_pc_o;
         end else if(stall_i[2] == `STOP && stall_i[3] == `NOSTOP) begin
             inst_o   <=  `NOP;
             op1_o     <= `ZERO;
@@ -69,6 +75,7 @@ module id_exe(
             inst_is_load_o <= 1'b0;
             rd_o <= `ZERO_REG;
             inst_addr_o <= `ZERO;
+            predicted_next_pc_o <= 32'b0;
         end else begin
             inst_is_load_o <= (inst_i[6:0] == `INST_TYPE_L); //inst_i[6:0]=opcode 
             rd_o <= inst_i[11:7];
@@ -78,6 +85,7 @@ module id_exe(
             reg_we_o <= reg_we_i;
             reg_waddr_o <= reg_waddr_i;
             inst_addr_o <= inst_addr_i;
+            predicted_next_pc_o <= predicted_next_pc_i;
         end 
     end
 

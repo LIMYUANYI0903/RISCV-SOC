@@ -8,7 +8,10 @@ module pc_reg(
 
     input wire[5:0] stall_i,
     input wire flush_jump_i,  
-    input wire[`ADDR_WIDTH-1:0] new_pc_i
+    input wire[`ADDR_WIDTH-1:0] new_pc_i,
+
+    //branch_predict
+    input wire[`ADDR_WIDTH-1:0] predicted_next_pc_i
 );
     // 設定ce_o
     always @(posedge clk_i) begin
@@ -28,7 +31,7 @@ module pc_reg(
         else if (stall_i[0]==`STOP)
             pc_o <= pc_o;  //loop
         else begin
-            pc_o <= pc_o + 4;
+            pc_o <= predicted_next_pc_i;
         end
     end
 
