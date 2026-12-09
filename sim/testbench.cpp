@@ -9,7 +9,7 @@
 vluint64_t main_time = 0; 
 
 using namespace std;
-void sim_mem_load_bin(Vtest_top_rom* rom, string filename);
+void sim_mem_load_bin(Vtest_top_dpram* rom, string filename);
 uint32_t sim_regs_read(Vtest_top_regfile* regs,uint32_t addr);
 
 
@@ -47,8 +47,7 @@ int main(int argc,char **argv)
     top->trace(tfp, 0);
     tfp->open("wave.vcd"); 
 
-    //sim_mem_load_bin(top->inst_fetch->rom0, string(argv[1]));
-    sim_mem_load_bin(top->test_top->rom0, string(argv[1]));
+    sim_mem_load_bin(top->test_top->dpram0, string(argv[1]));
 
 
     top->rst_i = 1;
@@ -68,17 +67,18 @@ int main(int argc,char **argv)
     for( int i=0; i<MAX_SIM_CYCLE;i++) {
         one_cycle(top, tfp);
     }
-    int a0 = sim_regs_read(top->test_top->regfile0, 10);
+    int a0 = sim_regs_read(top->test_top->core_top0->regfile0, 10);
+    
     if (a0) { 
         printf("FAIL %d\n",a0);
     } else
         printf("PASS\n");
 
-    // for (int i=0; i<32;i++) {
-    //     int x = sim_regs_read(top->test_top->regfile0, i);        
-    //     printf(" x%02d = %08x ", i, x);
-    //     if (i%4==3) printf("\n");
-    // }
+    for (int i=0; i<32;i++) {
+        int x = sim_regs_read(top->test_top->core_top0->regfile0, i);        
+        printf(" x%02d = %08x ", i, x);
+        if (i%4==3) printf("\n");
+    }
     
      top->final();
      tfp->close();

@@ -28,7 +28,8 @@ module mem(
     //to ram
     output reg[`ADDR_WIDTH-1:0] ram_addr_o,
     output reg ram_w_request_o,
-    output reg[`DATA_WIDTH-1:0] ram_data_o
+    output reg[`DATA_WIDTH-1:0] ram_data_o,
+    output reg ram_ce_o
 );
 
     wire[1:0] ram_addr_offset;
@@ -61,10 +62,12 @@ module mem(
             ram_addr_o = `ZERO;
             ram_data_o = `ZERO;
             ram_w_request_o = `WRITE_DISABLE;
+            ram_ce_o = `CHIP_DISABLE;       // 新增
         end else begin
             ram_addr_o = mem_addr_i;
             ram_data_o = `ZERO;
             ram_w_request_o = mem_we_i;
+            ram_ce_o = `CHIP_ENABLE;        // 新增
             case(mem_op_i)
                 `LB: begin
                     case(ram_addr_offset)
@@ -150,6 +153,7 @@ module mem(
                     ram_addr_o = `ZERO;
                     ram_data_o = `ZERO;
                     ram_w_request_o = `WRITE_DISABLE;
+                    ram_ce_o = `CHIP_DISABLE;       // 新增
                 end
             endcase
         end

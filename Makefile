@@ -3,6 +3,8 @@ CFLAGS = -nostdlib -fno-builtin -march=rv32ima -mabi=ilp32 -g -Wall
 CC = ${CROSS_COMPILE}gcc
 OBJCOPY = ${CROSS_COMPILE}objcopy
 OBJDUMP = ${CROSS_COMPILE}objdump
+GTKWAVE = gtkwave
+
 
 .DEFAULT_GOAL := all
 all:
@@ -27,4 +29,8 @@ VERILATOR_FLAGS = -Wall -Wno-fatal --cc --exe --build --trace
 
 .PHONY: sim
 sim:
-	${VERILATOR} ${VERILATOR_FLAGS} sim/testbench.cpp sim/sim_mem.cpp tests/test_top.v -Irtl
+	${VERILATOR} ${VERILATOR_FLAGS} --top-module test_top sim/testbench.cpp sim/sim_mem.cpp tests/test_top.v tests/core_top.v device/bus.v -Irtl 
+
+.PHONY : wave
+wave: run
+	${GTKWAVE} wave.vcd
