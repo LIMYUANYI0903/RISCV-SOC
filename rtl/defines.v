@@ -94,3 +94,5 @@
 
 //isa test
 `define HALT_ADDR 32'h00200008
+
+`define RESET_ENABLE 1'b1

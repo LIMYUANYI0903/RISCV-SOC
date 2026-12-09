@@ -406,7 +406,7 @@ integer bp_branch_count;
 integer bp_miss_count;
 reg bp_reported;
 
-
+/***
 always @(posedge clk_i) begin
     if (rst_i) begin
         bp_branch_count <= 0;
@@ -452,6 +452,7 @@ always @(posedge clk_i) begin
         end
     end
 end
+***/
 
 endmodule
     

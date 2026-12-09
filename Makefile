@@ -29,7 +29,7 @@ VERILATOR_FLAGS = -Wall -Wno-fatal --cc --exe --build --trace
 
 .PHONY: sim
 sim:
-	${VERILATOR} ${VERILATOR_FLAGS} --top-module test_top sim/testbench.cpp sim/sim_mem.cpp tests/test_top.v tests/core_top.v device/bus.v -Irtl 
+	${VERILATOR} ${VERILATOR_FLAGS} --top-module test_top sim/testbench.cpp sim/sim_mem.cpp tests/test_top.v tests/core_top.v device/bus.v device/console.v -Irtl 
 
 .PHONY : wave
 wave: run

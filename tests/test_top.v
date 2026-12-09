@@ -93,8 +93,7 @@ module test_top(
     
     core_top core_top0(
 		.clk_i(clk_i),
-		.rst_i(rst_i),
-        .halt_o(halt_o),
+		.rst_i(rst_i),        
         
         .rom_addr_o (pc_o),
         .rom_ce_o   (inst_ce_o),
@@ -108,4 +107,16 @@ module test_top(
 	);
 
     assign device_rdata[`DEV_CONSOLE] = 32'b0;
+
+    console #(
+        .LogName("./log/console.log")
+    ) console0 (
+        .clk_i   (clk_i),
+        .rst_i   (rst_i),
+        .req_i   (device_req[`DEV_CONSOLE]),
+        .we_i    (device_we[`DEV_CONSOLE]),
+        .addr_i  (device_addr[`DEV_CONSOLE]),
+        .wdata_i (device_wdata[`DEV_CONSOLE]),
+        .halt_o  (halt_o)
+    );
 endmodule
