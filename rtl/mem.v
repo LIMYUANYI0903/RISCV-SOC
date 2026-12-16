@@ -29,8 +29,21 @@ module mem(
     output reg[`ADDR_WIDTH-1:0] ram_addr_o,
     output reg ram_w_request_o,
     output reg[`DATA_WIDTH-1:0] ram_data_o,
-    output reg ram_ce_o
+    output reg ram_ce_o,
+
+    input  wire                       csr_we_i,
+    input  wire [`CSR_ADDR_WIDTH-1:0]  csr_waddr_i,
+    input  wire [`DATA_WIDTH-1:0]      csr_wdata_i,
+
+    output wire                       csr_we_o,
+    output wire [`CSR_ADDR_WIDTH-1:0]  csr_waddr_o,
+    output wire [`DATA_WIDTH-1:0]      csr_wdata_o
 );
+
+
+    assign csr_we_o    = csr_we_i;
+    assign csr_waddr_o = csr_waddr_i;
+    assign csr_wdata_o = csr_wdata_i;
 
     wire[1:0] ram_addr_offset;
     assign ram_addr_offset = mem_addr_i[1:0]; //0,1,2,3

@@ -10,6 +10,18 @@ module exe(
     input wire[`RADDR_WIDTH-1:0] reg_waddr_i,
     input wire[`DATA_WIDTH-1:0] inst_i,
     input wire[`ADDR_WIDTH-1:0] inst_addr_i, //for j_b
+    
+    input wire                       csr_we_i,
+    input wire [`CSR_ADDR_WIDTH-1:0]  csr_addr_i,
+    output wire [`CSR_ADDR_WIDTH-1:0] csr_raddr_o,
+    input  wire [`DATA_WIDTH-1:0]     csr_rdata_i,
+    output reg                       csr_we_o,
+    output reg [`CSR_ADDR_WIDTH-1:0]  csr_waddr_o,
+    output reg [`DATA_WIDTH-1:0]     csr_wdata_o,
+
+    input wire                       mem_csr_we_i,
+    input wire [`CSR_ADDR_WIDTH-1:0] mem_csr_waddr_i,
+    input wire [`DATA_WIDTH-1:0]     mem_csr_wdata_i,
 
     //to exe_mem
     output reg[`RADDR_WIDTH-1:0] reg_waddr_o,
@@ -25,6 +37,7 @@ module exe(
     output reg[`ADDR_WIDTH-1:0] jump_addr_o,
     output reg jump_enable_o
 );
+    assign csr_raddr_o = csr_addr_i;
 
     wire[6:0] opcode = inst_i[6:0];
     wire[2:0] funct3 = inst_i[14:12];
@@ -89,8 +102,32 @@ module exe(
         .jump_addr_o(b_jump_addr_o),
         .jump_enable_o(b_jump_enable_o)
     );
+    //----------------------csr-----------------------------
+
+    wire [`DATA_WIDTH-1:0] system_reg_wdata;
+    wire [`DATA_WIDTH-1:0] system_csr_wdata;
+
+    wire [`DATA_WIDTH-1:0] csr_rdata_forwarded;
+
+    assign csr_rdata_forwarded =
+        (mem_csr_we_i &&
+        (mem_csr_waddr_i == `CSR_MSCRATCH_ADDR) &&
+        (mem_csr_waddr_i == csr_raddr_o))
+        ? mem_csr_wdata_i
+        : csr_rdata_i;
+
+    exe_type_system exe_type_system0 (
+        .funct3_i    (funct3),
+        .op1_i       (op1_i),
+        .csr_rdata_i (csr_rdata_forwarded),        
+        .reg_wdata_o (system_reg_wdata),
+        .csr_wdata_o (system_csr_wdata)
+    );
 
     always @(*) begin 
+    csr_we_o    = `WRITE_DISABLE;
+    csr_waddr_o = 12'b0;
+    csr_wdata_o = `ZERO;
         if(rst_i == 1) begin
             reg_waddr_o = `ZERO_REG;
             reg_wdata_o = `ZERO;
@@ -192,6 +229,22 @@ module exe(
                     reg_waddr_o = reg_waddr_i;
                     reg_wdata_o = inst_addr_i+4;
                     reg_we_o = `WRITE_ENABLE;
+                end
+                `INST_TYPE_SYSTEM: begin
+                    case (funct3)
+                        `INST_CSRRW: begin
+                            reg_waddr_o = reg_waddr_i;
+                            reg_we_o    = reg_we_i && (reg_waddr_i != `ZERO_REG);
+                            reg_wdata_o = system_reg_wdata;
+
+                            csr_we_o    = csr_we_i;
+                            csr_waddr_o = csr_addr_i;
+                            csr_wdata_o = system_csr_wdata;
+                        end
+                        default: begin
+                            reg_we_o = `WRITE_DISABLE;
+                        end
+                    endcase
                 end
                 default: begin
                     reg_waddr_o = `ZERO_REG;

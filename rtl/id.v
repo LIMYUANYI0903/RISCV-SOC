@@ -24,6 +24,9 @@ module id(
     output reg reg_we_o,
     output reg[`RADDR_WIDTH-1:0] reg_waddr_o,
 
+    output reg                      csr_we_o,
+    output reg [`CSR_ADDR_WIDTH-1:0] csr_addr_o,
+
     //for data hazard
     //from exe
     input wire[`RADDR_WIDTH-1:0] exe_reg_waddr_i,
@@ -46,6 +49,8 @@ module id(
     reg[`RDATA_WIDTH-1:0] op1_o_final;
     reg[`RDATA_WIDTH-1:0] op2_o_final;
     wire[6:0] opcode = inst_i[6:0];
+
+    wire [2:0] funct3 = inst_i[14:12];
 
 
     //-----------------I-TYPE--------------------------
@@ -115,6 +120,8 @@ module id(
 
     //for register
     always @(*) begin
+        csr_we_o   = `WRITE_DISABLE;
+        csr_addr_o = 12'b0;
         if (rst_i == 1) begin
             inst_o = `NOP;
             reg1_raddr_o = `ZERO_REG;
@@ -218,6 +225,32 @@ module id(
                     op1_o_final = reg1_rdata_i;
                     reg_we_o = `WRITE_ENABLE;
                     reg_waddr_o = rd;
+                end
+                `INST_TYPE_SYSTEM: begin
+                    case(funct3)
+                        `INST_CSRRW: begin
+                            reg1_raddr_o = rs1;
+                            reg1_re_o    = `READ_ENABLE;
+                            op1_o_final  = reg1_rdata_i;
+
+                            reg_waddr_o  = rd;
+                            reg_we_o     = `WRITE_ENABLE;
+
+                            csr_addr_o   = inst_i[31:20];
+                            csr_we_o     = `WRITE_ENABLE;
+                        end
+                        default:begin
+                            reg1_raddr_o = `ZERO_REG;
+                            reg1_re_o    = `READ_DISABLE;
+                            op1_o_final  = `ZERO;
+
+                            reg_waddr_o  = `ZERO_REG;
+                            reg_we_o     = `WRITE_DISABLE;
+
+                            csr_addr_o   = {12'b0};
+                            csr_we_o     = `WRITE_DISABLE;
+                        end
+                    endcase
                 end
                 default:begin
                 end//default

@@ -114,6 +114,26 @@ wire bp_mispredict;
 wire bp_redirect;
 wire[`ADDR_WIDTH-1:0] bp_redirect_pc;
 
+//csr
+wire                       mem_csr_we_o;
+wire [`CSR_ADDR_WIDTH-1:0]  mem_csr_waddr_o;
+wire [`DATA_WIDTH-1:0]      mem_csr_wdata_o;
+
+wire                       mem_wb_csr_we_o;
+wire [`CSR_ADDR_WIDTH-1:0]  mem_wb_csr_waddr_o;
+wire [`DATA_WIDTH-1:0]      mem_wb_csr_wdata_o;
+
+csr_file csr_file0 (
+    .clk_i          (clk_i),
+    .rst_i          (rst_i),
+    .raddr_i        (exe_csr_raddr_o),
+    .rdata_o        (csr_file_rdata_o),
+    .we_i    (mem_wb_csr_we_o),
+    .waddr_i (mem_wb_csr_waddr_o),
+    .wdata_i (mem_wb_csr_wdata_o),
+    .instret_incr_i (1'b0)
+);
+
 branch_predictor branch_predictor0(
     .clk_i(clk_i),
     .rst_i(rst_i),
@@ -190,6 +210,8 @@ if_id if_id0(
     .predicted_next_pc_o(if_id_predicted_next_pc_o)
 );
 
+wire                      id_csr_we_o;
+wire [`CSR_ADDR_WIDTH-1:0] id_csr_addr_o;
 
 //ID
 id id0(
@@ -231,7 +253,9 @@ id id0(
     .op1_o(id_op1_o),
     .op2_o(id_op2_o),
     .reg_we_o(id_reg_we_o),
-    .reg_waddr_o(id_reg_waddr_o)
+    .reg_waddr_o (id_reg_waddr_o),
+    .csr_we_o    (id_csr_we_o),
+    .csr_addr_o  (id_csr_addr_o)
 );
     
 //regfile
@@ -259,6 +283,11 @@ wire[`ADDR_WIDTH-1:0] id_exe_inst_addr_o;
 //branch_predict
 wire[`ADDR_WIDTH-1:0] id_exe_predicted_next_pc_o;
 
+wire                      id_exe_csr_we_o;
+wire [`CSR_ADDR_WIDTH-1:0] id_exe_csr_addr_o;
+wire [`CSR_ADDR_WIDTH-1:0] exe_csr_raddr_o;
+wire [`DATA_WIDTH-1:0]     csr_file_rdata_o;
+
 //ID_EXE
 id_exe id_exe0(
     .rst_i(rst_i), 
@@ -278,6 +307,8 @@ id_exe id_exe0(
     .op2_i(id_op2_o),
     .reg_we_i(id_reg_we_o),
     .reg_waddr_i(id_reg_waddr_o),
+    .csr_we_i   (id_csr_we_o),
+    .csr_addr_i (id_csr_addr_o),
 
     .inst_addr_i(if_id_inst_addr_o),
     //to exe
@@ -290,8 +321,15 @@ id_exe id_exe0(
 
     //branch_predict
     .predicted_next_pc_i(if_id_predicted_next_pc_o),
-    .predicted_next_pc_o(id_exe_predicted_next_pc_o)
+    .predicted_next_pc_o(id_exe_predicted_next_pc_o),
+
+    .csr_we_o   (id_exe_csr_we_o),
+    .csr_addr_o (id_exe_csr_addr_o)
 );
+
+wire                      exe_csr_we_o;
+wire [`CSR_ADDR_WIDTH-1:0] exe_csr_waddr_o;
+wire [`DATA_WIDTH-1:0]     exe_csr_wdata_o;
 
 //EXE
 exe exe0(
@@ -304,6 +342,18 @@ exe exe0(
     .reg_waddr_i(id_exe_reg_waddr_o),
     .inst_i(id_exe_inst_o),
     .inst_addr_i(id_exe_inst_addr_o),
+    .csr_we_i   (id_exe_csr_we_o),
+    .csr_addr_i (id_exe_csr_addr_o),
+    .csr_raddr_o (exe_csr_raddr_o),
+    .csr_rdata_i (csr_file_rdata_o),
+    
+    .csr_we_o    (exe_csr_we_o),
+    .csr_waddr_o (exe_csr_waddr_o),
+    .csr_wdata_o (exe_csr_wdata_o),
+    
+    .mem_csr_we_i    (mem_csr_we_o),
+    .mem_csr_waddr_i (mem_csr_waddr_o),
+    .mem_csr_wdata_i (mem_csr_wdata_o),
 
     //to exe_mem
     .reg_waddr_o(exe_reg_waddr_o),
@@ -319,6 +369,10 @@ exe exe0(
     .jump_enable_o(exe_jump_enable_o),
     .jump_addr_o(exe_jump_addr_o)
 );
+
+wire                       exe_mem_csr_we_o;
+wire [`CSR_ADDR_WIDTH-1:0]  exe_mem_csr_waddr_o;
+wire [`DATA_WIDTH-1:0]      exe_mem_csr_wdata_o;
 
 
 //exe_mem
@@ -338,6 +392,10 @@ exe_mem exe_mem0(
     .mem_data_i(exe_mem_data_o),
     .mem_op_i(exe_mem_op_o),
 
+    .csr_we_i    (exe_csr_we_o),
+    .csr_waddr_i (exe_csr_waddr_o),
+    .csr_wdata_i (exe_csr_wdata_o),
+
     //to mem
     .reg_waddr_o(exe_mem_reg_waddr_o),
     .reg_we_o(exe_mem_reg_we_o),
@@ -346,7 +404,11 @@ exe_mem exe_mem0(
     .mem_we_o(exe_mem_mem_we_o),
     .mem_addr_o(exe_mem_mem_addr_o),
     .mem_data_o(exe_mem_mem_data_o),
-    .mem_op_o(exe_mem_mem_op_o)
+    .mem_op_o(exe_mem_mem_op_o),
+
+    .csr_we_o    (exe_mem_csr_we_o),
+    .csr_waddr_o (exe_mem_csr_waddr_o),
+    .csr_wdata_o (exe_mem_csr_wdata_o)
 );
 
 //mem
@@ -363,6 +425,12 @@ mem mem0(
     .mem_addr_i(exe_mem_mem_addr_o),
     .mem_data_i(exe_mem_mem_data_o),
     .mem_op_i(exe_mem_mem_op_o),
+    .csr_we_i    (exe_mem_csr_we_o),
+    .csr_waddr_i (exe_mem_csr_waddr_o),
+    .csr_wdata_i (exe_mem_csr_wdata_o),
+    .csr_we_o    (mem_csr_we_o),
+    .csr_waddr_o (mem_csr_waddr_o),
+    .csr_wdata_o (mem_csr_wdata_o),
 
     //to mem_wb
     .reg_waddr_o(mem_reg_waddr_o),
@@ -396,7 +464,15 @@ mem_wb mem_wb0(
     //to regfile
     .reg_waddr_o(mem_wb_reg_waddr_o),
     .reg_we_o(mem_wb_reg_we_o),
-    .reg_wdata_o(mem_wb_reg_wdata_o)
+    .reg_wdata_o(mem_wb_reg_wdata_o),
+
+    .csr_we_i    (mem_csr_we_o),
+    .csr_waddr_i (mem_csr_waddr_o),
+    .csr_wdata_i (mem_csr_wdata_o),
+
+    .csr_we_o    (mem_wb_csr_we_o),
+    .csr_waddr_o (mem_wb_csr_waddr_o),
+    .csr_wdata_o (mem_wb_csr_wdata_o)
 );
 
 
