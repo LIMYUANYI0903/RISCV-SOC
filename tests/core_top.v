@@ -8,12 +8,16 @@ module core_top(
     output wire [`ADDR_WIDTH-1:0]  rom_addr_o,
     output wire                    rom_ce_o,
     input  wire [`DATA_WIDTH-1:0]  rom_data_i,
+    input wire rom_valid_i,
     
     output wire                   ram_ce_o,
     output wire [`ADDR_WIDTH-1:0] ram_addr_o,
     output wire                   ram_we_o,
     output wire [`DATA_WIDTH-1:0] ram_wdata_o,
-    input  wire [`DATA_WIDTH-1:0] ram_rdata_i
+    input  wire [`DATA_WIDTH-1:0] ram_rdata_i,
+
+    output wire [3:0]             ram_wmask_o,
+    input wire ram_done_i
 );
 
 //-----rom--------------------
@@ -101,10 +105,10 @@ wire[`ADDR_WIDTH-1:0] exe_jump_addr_o;
 wire id_exe_inst_is_load_o;
 wire[`RDATA_WIDTH-1:0] id_exe_rd_o;
 wire id_stallreq_o;
-wire [5:0]ctrl_stall_o;
+wire [5:0]ctrl_stall_o /* verilator public */;
 
 //jump&flush 
-wire                    ctrl_flush_jump_o;
+wire                    ctrl_flush_jump_o /* verilator public */;
 wire[`ADDR_WIDTH-1:0]   ctrl_new_pc_o;
 
 // Branch predictor outputs
@@ -134,6 +138,9 @@ csr_file csr_file0 (
     .instret_incr_i (1'b0)
 );
 
+wire mem_wait;
+assign mem_wait = !rst_i && ram_ce_o && !ram_done_i;
+
 branch_predictor branch_predictor0(
     .clk_i(clk_i),
     .rst_i(rst_i),
@@ -144,9 +151,9 @@ branch_predictor branch_predictor0(
 
     // from EX
     .exe_pc_i(id_exe_inst_addr_o),
-    .exe_inst_i(id_exe_inst_o),
     .exe_predicted_next_pc_i(id_exe_predicted_next_pc_o),
-    .exe_taken_i(exe_jump_enable_o),
+    .exe_inst_i  (mem_wait ? `NOP : id_exe_inst_o),
+    .exe_taken_i (mem_wait ? 1'b0 : exe_jump_enable_o),
     .exe_target_i(exe_jump_addr_o),
 
     // to IF
@@ -161,8 +168,9 @@ branch_predictor branch_predictor0(
 
 pipe_ctrl ctrl0(
     .rst_i(rst_i),
-    //.stallreq_from_if_i(if_stallreq_o), 
+    .stallreq_from_if_i(rom_ce_o && !rom_valid_i),
     .stallreq_from_id_i(id_stallreq_o), 
+    .stallreq_from_mem_i (mem_wait),
     .stall_o(ctrl_stall_o),
     .jump_enable_i(bp_redirect),
     .jump_addr_i(bp_redirect_pc),
@@ -378,6 +386,8 @@ wire [`DATA_WIDTH-1:0]      exe_mem_csr_wdata_o;
 //exe_mem
 exe_mem exe_mem0(
     .rst_i(rst_i), .clk_i(clk_i),
+    //in exe_mem0
+    .hold_i   (mem_wait),
 
     //from ctrl
     //.stall_i(ctrl_stall_o),
@@ -441,6 +451,7 @@ mem mem0(
     .ram_ce_o       (ram_ce_o),
     .ram_addr_o     (ram_addr_o),
     .ram_data_o     (ram_wdata_o),
+    .ram_wmask_o (ram_wmask_o),
     .ram_w_request_o(ram_we_o),
     .ram_data_i     (ram_rdata_i),
 
@@ -452,7 +463,9 @@ mem mem0(
 mem_wb mem_wb0(
     .rst_i(rst_i), 
     .clk_i(clk_i),
-
+    //in mem_wb0
+    .bubble_i (mem_wait),
+    
     //from ctrl
     //.stall_i(ctrl_stall_o),
 

@@ -4,8 +4,9 @@ module pipe_ctrl(
 
     input wire rst_i,
  
-    //input wire  stallreq_from_if_i,  //waiting ROM delay
-    input wire  stallreq_from_id_i,  //load hazard 
+    input wire stallreq_from_if_i,
+    input wire stallreq_from_id_i,  //load hazard 
+    input wire stallreq_from_mem_i,
   
     //from exe
     input wire[`ADDR_WIDTH-1:0] jump_addr_i,
@@ -24,9 +25,13 @@ module pipe_ctrl(
     always @ (*) begin
         if(rst_i == 1'b1) begin
             stall_o = 6'b000000;
+        end else if (stallreq_from_mem_i == `STOP) begin
+            stall_o = 6'b001111;
         // stall request from id: stop PC,IF_ID, ID_EXE
         end else if(stallreq_from_id_i == `STOP) begin
             stall_o = 6'b000111;
+        end else if (stallreq_from_if_i == `STOP) begin
+            stall_o = 6'b000011;
         end else begin
             stall_o = 6'b000000;
         end // if

@@ -3,6 +3,7 @@
 module mem_wb(
     input wire rst_i,
     input wire clk_i,
+    input wire bubble_i,
 
     //from mem
     input wire[`RADDR_WIDTH-1:0] reg_waddr_i,
@@ -29,6 +30,14 @@ always @(posedge clk_i) begin
         reg_waddr_o <= `ZERO_REG;
         reg_wdata_o <= `ZERO;
         reg_we_o <= `WRITE_ENABLE;
+
+        csr_we_o    <= `WRITE_DISABLE;
+        csr_waddr_o <= 12'b0;
+        csr_wdata_o <= `ZERO;
+    end else if (bubble_i) begin
+        reg_waddr_o <= `ZERO_REG;
+        reg_wdata_o <= `ZERO;
+        reg_we_o    <= `WRITE_DISABLE;
 
         csr_we_o    <= `WRITE_DISABLE;
         csr_waddr_o <= 12'b0;

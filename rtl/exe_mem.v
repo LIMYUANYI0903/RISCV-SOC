@@ -3,6 +3,7 @@
 module exe_mem(
     input wire rst_i,
     input wire clk_i,
+    input wire hold_i,
 
     //from exe
     input wire[`RADDR_WIDTH-1:0] reg_waddr_i,
@@ -48,7 +49,7 @@ module exe_mem(
             csr_we_o    <= `WRITE_DISABLE;
             csr_waddr_o <= 12'b0;
             csr_wdata_o <= `ZERO;
-        end else begin
+        end else if (!hold_i) begin
             reg_waddr_o <= reg_waddr_i;
             reg_we_o <= reg_we_i;
             reg_wdata_o <= reg_wdata_i;

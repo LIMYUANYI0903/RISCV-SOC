@@ -18,6 +18,7 @@ module bus #(
   input  wire[AddressWidth-1:0]   host_addr_i   [NrHosts],
   input  wire                     host_we_i     [NrHosts],
   input  wire[DataWidth-1:0]      host_wdata_i  [NrHosts],
+  input  wire [3:0]               host_wmask_i   [NrHosts],
   output reg[DataWidth-1:0]       host_rdata_o  [NrHosts],
   
   // Devices (slaves)
@@ -26,6 +27,7 @@ module bus #(
   output reg[AddressWidth-1:0]   device_addr_o   [NrDevices],
   output reg                     device_we_o     [NrDevices],
   output reg[DataWidth-1:0]      device_wdata_o  [NrDevices],
+  output reg  [3:0]              device_wmask_o [NrDevices],
   input  wire[DataWidth-1:0]     device_rdata_i  [NrDevices],
   
   // Device address map
@@ -70,18 +72,20 @@ module bus #(
      end
   end
 
-  always @ ( * ) begin
+  always @(*) begin
     for (integer device = 0; device < NrDevices; device = device + 1) begin
       if (NumBitsDeviceSel'(device) == device_sel_req) begin
         device_req_o[device]   = host_req_i[host_sel_req];
         device_we_o[device]    = host_we_i[host_sel_req];
         device_addr_o[device]  = host_addr_i[host_sel_req];
         device_wdata_o[device] = host_wdata_i[host_sel_req];
+        device_wmask_o[device] = host_wmask_i[host_sel_req];
       end else begin
         device_req_o[device]   = 1'b0;
         device_we_o[device]    = 1'b0;
         device_addr_o[device]  = 'b0;
         device_wdata_o[device] = 'b0;
+        device_wmask_o[device] = 4'b0000;
       end
     end
   end

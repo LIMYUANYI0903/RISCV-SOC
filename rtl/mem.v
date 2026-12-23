@@ -29,6 +29,7 @@ module mem(
     output reg[`ADDR_WIDTH-1:0] ram_addr_o,
     output reg ram_w_request_o,
     output reg[`DATA_WIDTH-1:0] ram_data_o,
+    output reg [3:0] ram_wmask_o,
     output reg ram_ce_o,
 
     input  wire                       csr_we_i,
@@ -71,6 +72,7 @@ module mem(
 
     //for ram 
     always @(*) begin
+        ram_wmask_o = 4'b0000;
         if(rst_i == 1) begin
             ram_addr_o = `ZERO;
             ram_data_o = `ZERO;
@@ -136,30 +138,42 @@ module mem(
                 `SB: begin
                     ram_w_request_o = mem_we_i;
                     case (ram_addr_offset)
-                    2'b00: begin
-                        ram_data_o = {ram_data_i[31:8],mem_data_i[7:0]};
-                    end
-                    2'b01: begin
-                        ram_data_o = {ram_data_i[31:16],mem_data_i[7:0], ram_data_i[7:0]};
-                    end
-                    2'b10:begin
-                        ram_data_o = {ram_data_i[31:24],mem_data_i[7:0], ram_data_i[15:0]};
-                    end
-                    default:begin
-                        ram_data_o = {mem_data_i[7:0], ram_data_i[23:0]};
-                    end
+                        2'b00: begin
+                            ram_data_o  = {24'b0, mem_data_i[7:0]};
+                            ram_wmask_o = 4'b0001;
+                        end
+                        2'b01: begin
+                            ram_data_o  = {16'b0, mem_data_i[7:0], 8'b0};
+                            ram_wmask_o = 4'b0010;
+                        end
+                        2'b10: begin
+                            ram_data_o  = {8'b0, mem_data_i[7:0], 16'b0};
+                            ram_wmask_o = 4'b0100;
+                        end
+                        default: begin
+                            ram_data_o  = {mem_data_i[7:0], 24'b0};
+                            ram_wmask_o = 4'b1000;
+                        end
                     endcase
                 end
                 `SH: begin
-                    if(ram_addr_offset == 2'b00)begin
-                        ram_data_o = {ram_data_i[31:16],mem_data_i[15:0]};
-                    end else if(ram_addr_offset == 2'b10)begin
-                        ram_data_o = {mem_data_i[15:0], ram_data_i[15:0]};
-                    end else
-                        ram_data_o = `ZERO;
+                    if (ram_addr_offset == 2'b00) begin
+                        ram_data_o  = {16'b0, mem_data_i[15:0]};
+                        ram_wmask_o = 4'b0011;
+                    end else if (ram_addr_offset == 2'b10) begin
+                        ram_data_o  = {mem_data_i[15:0], 16'b0};
+                        ram_wmask_o = 4'b1100;
+                    end else begin
+                        ram_data_o      = `ZERO;
+                        ram_wmask_o     = 4'b0000;
+                        ram_w_request_o = `WRITE_DISABLE;
+                        ram_ce_o        = `CHIP_DISABLE;
+                    end
                 end
+
                 `SW: begin
-                    ram_data_o = mem_data_i;
+                    ram_data_o  = mem_data_i;
+                    ram_wmask_o = 4'b1111;
                 end
                 default: begin
                     reg_wdata_o = reg_wdata_i;

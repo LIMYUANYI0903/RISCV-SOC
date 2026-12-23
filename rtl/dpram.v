@@ -9,6 +9,7 @@ module dpram #(
 
     input wire we_i,
     input wire ce_i,
+    input wire [3:0] wmask_i,
     input wire[`ADDR_WIDTH-1:0] addr_i,
     input wire[`DATA_WIDTH-1:0] data_i,
     output reg[`DATA_WIDTH-1:0] data_o,
@@ -31,10 +32,10 @@ module dpram #(
     //write
     always @(posedge clk_i) begin
         if(we_i == `WRITE_ENABLE && ce_i && rst_i == 1'b0) begin
-            mem[addr4] <= data_i[31:24];
-            mem[addr4+1] <= data_i[23:16];
-            mem[addr4+2] <= data_i[15:8];
-            mem[addr4+3] <= data_i[7:0];
+            if (wmask_i[3]) mem[addr4]     <= data_i[31:24];
+            if (wmask_i[2]) mem[addr4 + 1] <= data_i[23:16];
+            if (wmask_i[1]) mem[addr4 + 2] <= data_i[15:8];
+            if (wmask_i[0]) mem[addr4 + 3] <= data_i[7:0];
         end
     end
 
